@@ -1,1 +1,4 @@
 mediapipe==1.4.0
+
+torch>=2.6
+transformers>=4.55,<5
