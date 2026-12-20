@@ -77,15 +77,15 @@ $$\text{SFM} = \frac{\exp\left(\frac{1}{K}\sum_{k \in \mathcal{B}} \ln(P[k] + \e
 - Saf sinüs dalgası (tonal) için $\text{SFM} \approx 0$, beyaz gürültü için $\text{SFM} \approx 1$'dir.
 
 ### 3.5 Yüksek Frekans Enerji Oranı (HFER)
-Bölme frekansı $f_{\text{split}} = \min(4000\text{ Hz},\; 0.5\,f_{\text{Nyq}})$ ve üst sınır $f_{\text{top}} = 0.95\,f_{\text{Nyq}}$ olmak üzere:
+AAC/MP3 kodeklerinin 15–16 kHz üstünü sert kesmesinin spektral düzlüğü sıfıra çökertmesini önlemek için ortak konuşma bandı üst sınırı $f_{\text{top}} = \min(8000\text{ Hz},\; 0.95\,f_{\text{Nyq}})$ ve yüksek bant bölme frekansı $f_{\text{split}} = \min(4000\text{ Hz},\; 0.5\,f_{\text{top}})$ seçilir:
 $$\text{HFER} = \frac{\sum_{f_k \in [f_{\text{split}},\, f_{\text{top}}]} P[k]}{\sum_{f_k \in [50\text{ Hz},\, f_{\text{top}}]} P[k] + \epsilon} \in [0, 1]$$
 Spektral özelliklerin (SFM, HFER, %95 spectral roll-off, RMS dBFS) pencere içi ortalama ve standart sapmalarıyla birlikte toplam **128 boyutlu** pencere özellik vektörü oluşur.
 
 ### 3.6 Etiket-Bağımsız Kalite (`quality`) Formülü
-Sessizlik eşiği $-45\text{ dBFS}$ ve aktif çerçeve oranı eşiği $\%15$'tir. Eğer ses akışı yoksa, pencere ses kapsaması $<0.5$ ise veya pencere sessizse **`quality = 0`** ve **`score = 0`** yazılır. Aksi halde:
+Sessizlik eşiği $-52\text{ dBFS}$ ve aktif çerçeve oranı eşiği $\%15$'tir. Eğer ses akışı yoksa, pencere ses kapsaması $<0.5$ ise veya pencere sessizse **`quality = 0`** ve **`score = 0`** yazılır. Aksi halde:
 $$q = q_{\text{speech}} \cdot q_{\text{level}} \cdot q_{\text{clip}} \cdot q_{\text{bw}} \cdot q_{\text{cov}} \in [0, 1]$$
 - $q_{\text{speech}} = \text{clip}\left(\frac{r_{\text{active}} - 0.15}{0.55}, 0.15, 1.0\right)$ (penceredeki konuşma yoğunluğu)
-- $q_{\text{level}} = \text{clip}\left(\frac{\text{dBFS} + 45}{25}, 0.15, 1.0\right)$ (sinyal seviyesi)
+- $q_{\text{level}} = \text{clip}\left(\frac{\text{dBFS} + 52}{25}, 0.15, 1.0\right)$ (sinyal seviyesi)
 - $q_{\text{clip}} = \text{clip}(1 - 5 r_{\text{clip}}, 0.2, 1.0)$ (kırpılma/doyum cezası)
 - $q_{\text{bw}} = \text{clip}(f_s / 16000, 0.25, 1.0)$ (örnekleme hızı yeterliliği)
 - $q_{\text{cov}}$: pencerenin ses akışıyla örtüşme oranı

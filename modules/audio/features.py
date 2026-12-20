@@ -18,7 +18,7 @@ import numpy as np
 
 EPS = 1e-10
 DEFAULT_SR_16K = 16000
-SILENCE_DBFS_THRESHOLD = -45.0
+SILENCE_DBFS_THRESHOLD = -52.0
 MIN_ACTIVE_FRAME_RATIO = 0.15
 
 
@@ -412,8 +412,10 @@ def compute_spectral_metrics(
     freqs = np.fft.rfftfreq(n_fft, d=1.0 / float(sr_native))
 
     nyquist = sr_native / 2.0
-    usable_top = 0.95 * nyquist
-    hf_split = min(4000.0, 0.5 * nyquist)
+    # Common speech band capped at 8 kHz (or 0.95 * Nyquist for lower sample rates)
+    # so AAC/MP3 high-frequency cutoffs above 15-16 kHz do not collapse SFM to 0.
+    usable_top = min(8000.0, 0.95 * nyquist)
+    hf_split = min(4000.0, 0.5 * usable_top)
 
     usable_mask = (freqs >= 50.0) & (freqs <= usable_top)
     hf_mask = (freqs >= hf_split) & (freqs <= usable_top)

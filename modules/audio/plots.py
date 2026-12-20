@@ -66,8 +66,9 @@ def plot_clip_diagnostics(
     ax = axes[2]
     ax.plot(centers_s, sfm, marker="o", markersize=3, label="Spectral Flatness", color="#ff7f0e")
     ax.plot(centers_s, hfer, marker="s", markersize=3, label="HF Energy Ratio", color="#2ca02c")
-    ax.set_ylabel("Ratio [0-1]")
-    ax.set_ylim(-0.05, 1.05)
+    ax.set_ylabel("Ratio")
+    peak_spec = max([0.05] + list(sfm) + list(hfer))
+    ax.set_ylim(-0.01, min(1.05, peak_spec * 1.18))
     ax.set_title("Window Spectral Features (2 s window, 0.5 s hop)")
     ax.legend(loc="upper right", fontsize=8)
     ax.grid(True, alpha=0.3)
