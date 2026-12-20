@@ -129,3 +129,38 @@ $$q = q_{\text{speech}} \cdot q_{\text{level}} \cdot q_{\text{clip}} \cdot q_{\t
 2. Sahidullah, M., Kinnunen, T., & Hanilçi, C. (2015). *A comparison of features for synthetic speech detection.* Proc. Interspeech 2015, 2087–2091.
 3. Yamagishi, J., Wang, X., Todisco, M., Sahidullah, M., Patino, J., Nautsch, A., Liu, X., Lee, K. A., Kinnunen, T., Evans, N., & Delgado, H. (2021). *ASVspoof 2021: accelerating progress in spoofed and deepfake speech detection.* Proc. ASVspoof 2021 Workshop.
 4. ASVspoof 2021 DF Baseline Repository: https://github.com/asvspoof-challenge/2021/tree/main/DF
+
+---
+
+## 7. Ortak Pilot ve Veri Doğrulama Bulguları
+
+### 7.1 Ortak Pilot Çifti (`Video29` vs `fake_Video29`)
+Doğrulama komutları:
+```powershell
+python -m modules.audio.run --input "data\DIP_Dataset\Video29.mp4" --clip Video29 --duration-ms 20653 --plot-out "outputs\Video29_diag.png"
+python contract.py Video29 20653 --branch audio
+python -m modules.audio.run --input "data\DIP_Dataset\videolarwav2lip-ega\fake\fake_Video29.mp4" --clip fake_Video29 --duration-ms 20714 --plot-out "outputs\fake_Video29_diag.png"
+python contract.py fake_Video29 20714 --branch audio
+```
+
+| Klip | Süre (`duration_ms`) | Örnekleme Hızı | Ofset | Pencere (Kullanılabilir) | Ort. SFM | Ort. HFER | Ort. RMS |
+|---|---|---|---|---|---|---|---|
+| `Video29` (Orijinal) | `20653 ms` | `48000 Hz` (`aac`) | `+0.0000 s` | `38 / 38` | `0.0011` | `0.0001` | `-43.2 dBFS` |
+| `fake_Video29` (Wav2Lip + Klon Ses) | `20714 ms` | `24000 Hz` (`aac`) | `+0.0000 s` | `38 / 38` | `0.0058` | `0.0052` | `-35.8 dBFS` |
+
+- `Video29` ile `fake_Video29` arasındaki dalga formu çapraz korelasyonu `0.0341` olduğundan, `fake_Video29` orijinal sesin kopyası değil yeni üretilmiş sentetik/klon ses içerir (`24 kHz` tipik TTS/vocoder örnekleme hızı, SFM ~5.3 kat ve HFER ~50 kat daha yüksek).
+
+### 7.2 `Video16–20` Ses Aktarımı Doğrulaması (`ses_degistirilmis_videolar/`)
+Beş dosyanın tamamı donör videolarıyla 16 kHz mono dalga formu çapraz korelasyonu ve MFCC kosinüs benzerliği üzerinden doğrulandı:
+
+| Dosya | Donör Video | Donör Korelasyonu (`xcorr`) | Kayma (`lag`) | MFCC Kosinüs | Karar |
+|---|---|---|---|---|---|
+| `Video16_ses_Video20.mp4` | `Video20.mp4` | `0.9986` | `0.0 ms` | `1.0000` | Ses aktarımı (sentetik DEĞİL) |
+| `Video17_ses_Video16.mp4` | `Video16.mp4` | `0.9994` | `0.0 ms` | `1.0000` | Ses aktarımı (sentetik DEĞİL) |
+| `Video18_ses_Video17.mp4` | `Video17.mp4` | `0.9993` | `0.0 ms` | `1.0000` | Ses aktarımı (sentetik DEĞİL) |
+| `Video19_ses_Video18.mp4` | `Video18.mp4` | `0.9997` | `0.0 ms` | `1.0000` | Ses aktarımı (sentetik DEĞİL) |
+| `Video20_ses_Video19.mp4` | `Video19.mp4` | `0.9994` | `0.0 ms` | `1.0000` | Ses aktarımı (sentetik DEĞİL) |
+
+- **Etiketleme kuralı:** Bu 5 klip sentetik/klon ses (`audio_fake=1`) olarak etiketlenmez; gerçek insan sesinin başka bir videoya aktarılmasıdır.
+- **Sızıntı kuralı:** `16←20, 17←16, 18←17, 19←18, 20←19` döngüsel donör bağlantısı nedeniyle `manifest.csv` içinde bu 5 klip aynı `group_id` altında kilitlenmelidir.
+
