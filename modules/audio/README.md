@@ -106,12 +106,16 @@ $$q = q_{\text{speech}} \cdot q_{\text{level}} \cdot q_{\text{clip}} \cdot q_{\t
 - **Resmî ASVspoof 2021 Kodundan Sapmalar:**
   1. Resmî MATLAB/Python kodunda $\text{LLR} = \log p(\text{bonafide}) - \log p(\text{spoof})$ (gerçek yüksek) şeklindedir; proje sözleşmesi gereği işaret ters çevrilerek **sahte yüksek** yapılmıştır.
   2. Resmî ASVspoof 2021 DF protokolünde $K=512$ GMM bileşeni kullanılır; küçük veri setlerinde aşırı öğrenmeyi (overfitting) önlemek için varsayılan $K=64$ seçilmiş ve çerçeve sayısına göre otomatik üst sınır ($\le T/5$) konmuştur (`--n-components 512` ile resmî ayar kullanılabilir).
-  3. Sessiz çerçeveler ($-45\text{ dBFS}$ altı) GMM yoğunluk tahminini bozmaması için elenir.
+  3. Sessiz çerçeveler ($-52\text{ dBFS}$ altı) GMM yoğunluk tahminini bozmaması için elenir.
 - **Kaynak & Lisans:** ASVspoof 2021 Challenge DF Baseline (`https://github.com/asvspoof-challenge/2021/tree/main/DF`, açık araştırma kodu). Harici ASVspoof 2021 DF verisi kullanılırsa veri seti ODC-By / ASVspoof kullanım koşullarına tabidir.
 
 ---
 
 ## 5. Veri Sızıntısı Kontrolü ve Sınırlılıklar
+
+- Her klibin benzersiz bir clip_id değeri, fold ve group_id bilgisi gerekir. Dolu source_id ve dosya yolları da fold sınırlarını aşamaz. Bilinmeyen kimliklerde ortak kaynak ve donörleri elle doğrulayın.
+- Ses dalı iki doğrulanmış sınıf gerektirir. audio_fake boşsa klip kendi test grubunda skor alabilir. Eğitim ve metrik hesabı dışında kalır. Eğitim grubunda iki kullanılabilir sınıf yoksa o grubun test pencerelerinde score ve quality sıfırdır. coverage tüm klipleri, n_evaluated etiketli ve skor almış klipleri kapsar.
+- Yüzde 95 roll-off frekansını analiz bandının üst sınırına bölüyoruz. Bu değişiklikten sonra önceki özellikleri yeniden çıkarın ve lojistik regresyonu yeniden eğitin. Kodek ve örnekleme hızı etkilerini ayrıca değerlendirin.
 
 - **Sızıntı Kontrolü:** `check_fold_leakage()` fonksiyonu eğitim başlamadan önce `group_id`, `person_id` ve `audio_source_id` sütunlarının eğitim ve test katmanları arasında çakışmadığını doğrular.
 - **Bu Modül Hangi Durumlarda Yanılabilir? (Sunum Notu):**
@@ -163,4 +167,13 @@ Beş dosyanın tamamı donör videolarıyla 16 kHz mono dalga formu çapraz kore
 
 - **Etiketleme kuralı:** Bu 5 klip sentetik/klon ses (`audio_fake=1`) olarak etiketlenmez; gerçek insan sesinin başka bir videoya aktarılmasıdır.
 - **Sızıntı kuralı:** `16←20, 17←16, 18←17, 19←18, 20←19` döngüsel donör bağlantısı nedeniyle `manifest.csv` içinde bu 5 klip aynı `group_id` altında kilitlenmelidir.
+
+### 7.3 54 Videoluk Toplu Özellik Çıkarımı ve 27 Çiftlik Sentetik Ses Denetimi (`AVGuard_Features_54.csv`)
+- **Kapsam:** `54/54` klip (`27` orijinal + `14` VideoReTalking + `13` Wav2Lip), toplam **`2035 / 2035` pencere** (0 uyuşmazlık), **`1982` kullanılabilir (`%97.4`)**, `53` sessiz (`quality = 0`, `%2.6`).
+- **Sentetik / Klon Ses Dağılımı (Orijinal vs. Sahte Pencere Korelasyonu):**
+  - **Tam süre sentetik ses (`16` video):** Tüm VideoReTalking klipleri (`v01–v05`, `v07–v15` — 14 klip) ile Wav2Lip grubundan `v33` ve `v36`.
+  - **Kısmi sentetik ses (`11` video):** Wav2Lip grubunun kalan 11 klibi (`v21, v23, v25, v26, v27, v28, v29, v30, v34, v35, v37`) — yalnızca yaklaşık `1.5–10.5 sn` aralığında sentetik ses içerir; öncesi ve sonrası orijinal sestir.
+- **Örnekleme Hızı ve Sızıntı Notu:** 27 orijinal klibin tamamı `48000 Hz`, 27 sahte klibin tamamı `24000 Hz` örnekleme hızındadır. Bu farkın sınıflandırıcıya kestirme ipucu (shortcut) olmasını önlemek için MFCC ve LFCC ortak `16 kHz` kopya üzerinden, spektral özellikler ve roll-off normalizasyonu ise ortak üst sınır (`min(8000 Hz, 0.95 * f_Nyq)`) üzerinden hesaplanır.
+- **B3 (LFCC-GMM) Eğitim Planı:** 27 orijinal ve 27 sentetik sesli klip bulunduğu için, ortak `manifest.csv` katmanları paylaşıldığında B3 doğrudan proje içi grup-CV eğitim bölmelerinde eğitilecektir.
+
 

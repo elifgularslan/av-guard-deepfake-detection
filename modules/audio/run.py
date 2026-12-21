@@ -87,7 +87,7 @@ def predict_window_score(
 
     Strictly returns 0.0 whenever quality == 0.0 (contract.py requirement).
     When a trained L2 Logistic Regression model is provided, computes the
-    calibrated logistic score. Otherwise computes a documented uncalibrated
+    logistic score (no separate calibration). Otherwise computes a documented uncalibrated
     pilot heuristic from spectral flatness and HF energy ratio so the pipeline
     can be verified end-to-end before labeled training folds arrive.
     """
@@ -215,12 +215,25 @@ def write_features_csv(
 
 
 def check_fold_leakage(rows: Sequence[Dict[str, str]]) -> List[str]:
-    """Verify no person_id, audio_source_id, or group_id leaks across folds."""
+    """Validate split keys and prevent cache/output collisions."""
     issues: List[str] = []
-    for key in ("group_id", "person_id", "audio_source_id"):
+    ids = set()
+    for i, row in enumerate(rows, start=2):
+        for field in ("clip_id", "fold", "group_id"):
+            if not (row.get(field) or "").strip():
+                issues.append(f"Row {i}: missing {field}")
+        cid = (row.get("clip_id") or "").strip().casefold()
+        if cid in ids:
+            issues.append(f"Row {i}: duplicate clip_id {cid}")
+        ids.add(cid)
+        if (row.get("audio_fake") or "").strip() not in {"", "0", "1"}:
+            issues.append(f"Row {i}: invalid audio_fake")
+    for key in ("group_id", "source_id", "relative_path", "person_id", "audio_source_id"):
         seen: Dict[str, set[str]] = {}
         for r in rows:
             val = (r.get(key) or "").strip()
+            if key == "relative_path":
+                val = val.replace(chr(92), "/").casefold()
             fold = (r.get("fold") or "").strip()
             if val and fold:
                 seen.setdefault(val, set()).add(fold)
@@ -258,14 +271,14 @@ def train_and_evaluate_manifest(
 
     # Extract window features once per clip (label-free!)
     clip_cache: Dict[str, Tuple[List[Dict[str, Any]], np.ndarray]] = {}
-    for r in labeled_rows:
+    for r in rows:
         cid = r["clip_id"].strip()
         rel = r["relative_path"].strip()
         dur = int(r["duration_ms"])
         records, _, feats = analyze_clip(dataset_root / rel, cid, duration_ms=dur, model=None)
         clip_cache[cid] = (records, feats)
 
-    folds = sorted({r["fold"].strip() for r in labeled_rows if r.get("fold", "").strip()})
+    folds = sorted({r["fold"].strip() for r in rows if r.get("fold", "").strip()})
     y_true_vid: List[int] = []
     y_score_vid: List[float] = []
     y_pred_vid: List[int] = []
@@ -273,7 +286,7 @@ def train_and_evaluate_manifest(
 
     for fold in folds:
         train_rows = [r for r in labeled_rows if r["fold"].strip() != fold]
-        test_rows = [r for r in labeled_rows if r["fold"].strip() == fold]
+        test_rows = [r for r in rows if r["fold"].strip() == fold]
 
         X_tr_list, y_tr_list = [], []
         for r in train_rows:
@@ -288,7 +301,12 @@ def train_and_evaluate_manifest(
         X_tr = np.asarray(X_tr_list, dtype=np.float64)
         y_tr = np.asarray(y_tr_list, dtype=int)
         if len(np.unique(y_tr)) < 2:
-            print(f"[WARN] Fold {fold} training split lacks both classes; skipping.")
+            print(f"[WARN] Fold {fold} has fewer than two usable training classes.")
+            for r in test_rows:
+                cid = r["clip_id"].strip()
+                records, _ = clip_cache[cid]
+                out_csv = output_root / f"fold_{fold}" / "audio" / f"{cid}.csv"
+                write_contract_csv(out_csv, [{**rec, "quality": 0., "score": 0.} for rec in records])
             continue
 
         scaler = StandardScaler()
@@ -310,7 +328,6 @@ def train_and_evaluate_manifest(
 
         for r in test_rows:
             cid = r["clip_id"].strip()
-            lbl = int(r["audio_fake"])
             recs, feats = clip_cache[cid]
             out_recs = []
             valid_scores, valid_q = [], []
@@ -327,14 +344,20 @@ def train_and_evaluate_manifest(
 
             if valid_q:
                 decided += 1
+                label = (r.get("audio_fake") or "").strip()
+                if not label:
+                    continue
+                lbl = int(label)
                 vid_score = float(np.average(valid_scores, weights=valid_q))
                 y_true_vid.append(lbl)
                 y_score_vid.append(vid_score)
                 y_pred_vid.append(int(vid_score >= model["threshold"]))
 
-    coverage = decided / max(1, len(labeled_rows))
+    coverage = decided / max(1, len(rows))
     metrics: Dict[str, Any] = {
-        "n_clips": len(labeled_rows),
+        "n_clips": len(rows),
+        "n_labeled": len(labeled_rows),
+        "n_evaluated": len(y_true_vid),
         "n_decided": decided,
         "coverage": round(coverage, 4),
     }

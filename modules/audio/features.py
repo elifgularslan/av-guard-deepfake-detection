@@ -433,12 +433,12 @@ def compute_spectral_metrics(
     hf_energy = np.sum(sel_spec[:, hf_mask], axis=1)
     hf_ratio = np.clip(hf_energy / np.maximum(total_usable_energy, EPS), 0.0, 1.0)
 
-    # 95% spectral roll-off normalized by Nyquist
+    # 95% spectral roll-off relative to the analyzed band ceiling
     cumsum_e = np.cumsum(sel_spec[:, usable_mask], axis=1)
     usable_freqs = freqs[usable_mask]
     thresh = 0.95 * cumsum_e[:, -1:]
     rolloff_idx = np.argmax(cumsum_e >= thresh, axis=1)
-    rolloff_norm = usable_freqs[rolloff_idx] / max(EPS, nyquist)
+    rolloff_norm = usable_freqs[rolloff_idx] / max(EPS, usable_top)
 
     return {
         "is_silent": is_silent,
