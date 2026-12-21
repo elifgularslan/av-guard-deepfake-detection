@@ -141,18 +141,19 @@ $$q = q_{\text{speech}} \cdot q_{\text{level}} \cdot q_{\text{clip}} \cdot q_{\t
 ### 7.1 Ortak Pilot Çifti (`Video29` vs `fake_Video29`)
 Doğrulama komutları:
 ```powershell
-python -m modules.audio.run --input "data\DIP_Dataset\Video29.mp4" --clip Video29 --duration-ms 20653 --plot-out "outputs\Video29_diag.png"
-python contract.py Video29 20653 --branch audio
-python -m modules.audio.run --input "data\DIP_Dataset\videolarwav2lip-ega\fake\fake_Video29.mp4" --clip fake_Video29 --duration-ms 20714 --plot-out "outputs\fake_Video29_diag.png"
-python contract.py fake_Video29 20714 --branch audio
+python -m modules.audio.run --input "data\DIP_Dataset\Video29.mp4" --clip Video29 --duration-ms 20666 --plot-out "outputs\Video29_diag.png"
+python contract.py Video29 20666 --branch audio
+python -m modules.audio.run --input "data\DIP_Dataset\videolarwav2lip-ega\fake\fake_Video29.mp4" --clip fake_Video29 --duration-ms 20500 --plot-out "outputs\fake_Video29_diag.png"
+python contract.py fake_Video29 20500 --branch audio
 ```
 
-| Klip | Süre (`duration_ms`) | Örnekleme Hızı | Ofset | Pencere (Kullanılabilir) | Ort. SFM | Ort. HFER | Ort. RMS |
+| Klip | Ses akışı süresi | Örnekleme Hızı | Ofset | Pencere (Kullanılabilir) | Ort. SFM | Ort. HFER | Ort. RMS |
 |---|---|---|---|---|---|---|---|
 | `Video29` (Orijinal) | `20653 ms` | `48000 Hz` (`aac`) | `+0.0000 s` | `38 / 38` | `0.0011` | `0.0001` | `-43.2 dBFS` |
-| `fake_Video29` (Wav2Lip + Klon Ses) | `20714 ms` | `24000 Hz` (`aac`) | `+0.0000 s` | `38 / 38` | `0.0058` | `0.0052` | `-35.8 dBFS` |
+| `fake_Video29` (Wav2Lip) | `20714 ms` | `24000 Hz` (`aac`) | `+0.0000 s` | `38 / 38` | `0.0058` | `0.0052` | `-35.8 dBFS` |
 
-- `Video29` ile `fake_Video29` arasındaki dalga formu çapraz korelasyonu `0.0341` olduğundan, `fake_Video29` orijinal sesin kopyası değil yeni üretilmiş sentetik/klon ses içerir (`24 kHz` tipik TTS/vocoder örnekleme hızı, SFM ~5.3 kat ve HFER ~50 kat daha yüksek).
+- Pilot tabloda ses akışı süreleri gösterilir. Ortak pencere ızgarası ilk görüntü karesini temel alır (`c026` için `20666 ms`, `c042` için `20500 ms`).
+- Klip genelindeki `0.0341` korelasyonu, sesin tümüyle sentetik olduğunu kanıtlamaz. 16 kHz mono ses üzerinde pencerelerde yapılan benzerlik taramasında `c042`/`c026` çiftinde ilk 3 saniye yüksek benzerlik, 3–10 s aralığında düşük benzerlik ve 10 s sonrasında tekrar yüksek benzerlik gözlendi. Sesin üretim tekniği ayrıca doğrulanmalıdır.
 
 ### 7.2 `Video16–20` Ses Aktarımı Doğrulaması (`ses_degistirilmis_videolar/`)
 Beş dosyanın tamamı donör videolarıyla 16 kHz mono dalga formu çapraz korelasyonu ve MFCC kosinüs benzerliği üzerinden doğrulandı:
@@ -168,13 +169,11 @@ Beş dosyanın tamamı donör videolarıyla 16 kHz mono dalga formu çapraz kore
 - **Etiketleme kuralı:** Bu 5 klip sentetik/klon ses (`audio_fake=1`) olarak etiketlenmez; gerçek insan sesinin başka bir videoya aktarılmasıdır.
 - **Sızıntı kuralı:** `16←20, 17←16, 18←17, 19←18, 20←19` döngüsel donör bağlantısı nedeniyle `manifest.csv` içinde bu 5 klip aynı `group_id` altında kilitlenmelidir.
 
-### 7.3 54 Videoluk Toplu Özellik Çıkarımı ve 27 Çiftlik Sentetik Ses Denetimi (`AVGuard_Features_54.csv`)
+### 7.3 54 Videoluk Toplu Özellik Çıkarımı ve 27 Çiftlik Ses Benzerliği İncelemesi (`AVGuard_Features_54.csv`)
 - **Kapsam:** `54/54` klip (`27` orijinal + `14` VideoReTalking + `13` Wav2Lip), toplam **`2035 / 2035` pencere** (0 uyuşmazlık), **`1982` kullanılabilir (`%97.4`)**, `53` sessiz (`quality = 0`, `%2.6`).
-- **Sentetik / Klon Ses Dağılımı (Orijinal vs. Sahte Pencere Korelasyonu — `c037↔c017` ve `c050↔c034` çapraz eşleşme doğrulaması sonrası):**
-  - **Tam süre sentetik ses (`14` video):** VideoReTalking grubunun tamamı (`v01–v05`, `v07–v15` — 14/14 klip).
-  - **Kısmi sentetik ses (`13` video):** Wav2Lip grubunun tamamı (`v21, v23, v25–v30, v33–v37` — 13/13 klip). Çapraz eşleşme doğrulamasıyla `c037` (`fake_v33`) ↔ `c017` (`v36`) çiftinde `0–3 sn` (`xcorr=0.95–1.00`) ve `10–21.5 sn` (`xcorr=0.95–0.99`, `-41.3 ms` kayma) orijinal, yalnız `2.0–10.5 sn` (`14/40` pencere) sentetik; `c050` (`fake_v36`) ↔ `c034` (`v33`) çiftinde `0–3 sn` (`xcorr=1.00`) ve `11–22 sn` (`xcorr=0.98–1.00`, `-9.3 ms` kayma) orijinal, yalnız `2.0–11.5 sn` (`16/41` pencere) sentetik olduğu doğrulandı.
-- **Kullanılan Yöntem:** 16 kHz mono PCM üzerinde `2000 ms` pencere / `500 ms` adım, `±200 ms` maksimum gecikmeli normalize dalga formu çapraz korelasyonu (`|xcorr| < 0.35`), 20-boyutlu MFCC L2 uzaklığı, SFM ve HFER karşılaştırması.
-- **Örnekleme Hızı ve Sızıntı Notu:** 27 orijinal klibin tamamı `48000 Hz`, 27 sahte klibin tamamı `24000 Hz` örnekleme hızındadır. Bu farkın sınıflandırıcıya kestirme ipucu (shortcut) olmasını önlemek için MFCC ve LFCC ortak `16 kHz` kopya üzerinden, spektral özellikler ve roll-off normalizasyonu ise ortak üst sınır (`min(8000 Hz, 0.95 * f_Nyq)`) üzerinden hesaplanır.
-- **B3 (LFCC-GMM) Eğitim Planı:** 27 orijinal ve 27 sentetik sesli klip bulunduğu için, ortak `manifest.csv` katmanları paylaşıldığında B3 doğrudan proje içi grup-CV eğitim bölmelerinde eğitilecektir.
+- İlk dosya adı eşlemesine dayanan 16 tam ve 11 kısmi sentetik ses sınıflandırması geri çekildi. Kayıtlar arası fark, sentez yöntemini belirlemez.
+- Çapraz kontrol, `c037` için `c017` ve `c050` için `c034` referanslarını destekledi. 11. saniyeden sonraki tam pencerelerde medyan tepe korelasyonları sırasıyla `0.9879` ve `0.9987` oldu (pencere bazlı taramada `0.95–1.00`). Düşük benzerlik bölgeleri yaklaşık `3–10 s` ve `3–11 s` olarak gözlendi. Bunlar doğrulanmış sentez etiketleri değildir.
+- Ses örnekleme hızı orijinallerde `48 kHz`, değiştirilmişlerde `24 kHz` olarak bildirildi. `16 kHz` dönüşümü ve ortak spektral bant kullanımı bu farkın etkisini azaltabilir. Kodlama ve yeniden örnekleme izlerinin etkisi ayrıca ölçülmelidir.
+- B3 ve ses dalının proje içi eğitimi doğrulanmış iki ses sınıfı ve ayrık donör grupları gerektirir. Bilinmeyen `audio_fake` boş kalır. Kısmi değişiklik içeren kliplerin tüm pencerelerine pozitif etiket verilmemelidir; `run.py` ve `baseline.py` içine doğrulanmış kısmi aralıklarla eğitim için `--intervals-csv` (veya manifest içi `audio_start_ms`/`audio_end_ms`/`audio_intervals`) desteği eklendi.
 
 
