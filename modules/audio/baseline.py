@@ -32,7 +32,7 @@ from modules.audio.features import (
     extract_pcm_mono,
     frame_signal,
 )
-from modules.audio.run import check_fold_leakage
+from modules.audio.run import check_fold_leakage, load_audio_intervals
 
 
 BASELINE_HEADER = ["clip_id", "fold", "score", "available"]
@@ -207,12 +207,30 @@ def _collect_dir_lfcc(directory: Path, max_frames: int = 200000) -> np.ndarray:
     return np.vstack(chunks) if chunks else np.zeros((0, 60), dtype=np.float64)
 
 
+def _extract_interval_lfcc(
+    sig_16k: np.ndarray,
+    intervals: Sequence[Tuple[int, int]],
+    audio_offset_s: float = 0.0,
+) -> np.ndarray:
+    """Extract active LFCC frames only from verified synthetic audio intervals (ms)."""
+    chunks: List[np.ndarray] = []
+    for a_ms, b_ms in intervals:
+        start_idx = max(0, int(round((a_ms / 1000.0 - audio_offset_s) * DEFAULT_SR_16K)))
+        end_idx = min(sig_16k.size, int(round((b_ms / 1000.0 - audio_offset_s) * DEFAULT_SR_16K)))
+        if end_idx - start_idx >= int(0.04 * DEFAULT_SR_16K):
+            feats = extract_active_lfcc(sig_16k[start_idx:end_idx], sr=DEFAULT_SR_16K)
+            if feats.shape[0] > 0:
+                chunks.append(feats)
+    return np.vstack(chunks) if chunks else np.zeros((0, 60), dtype=np.float64)
+
+
 def run_cv_baseline(
     manifest_path: Path,
     dataset_root: Path,
     out_csv: Path,
     n_components: int = 64,
     external_model: Optional[Path] = None,
+    intervals_csv: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Run LFCC-GMM baseline across folds in Ezgi's manifest.csv and save B3.csv."""
     with manifest_path.open(encoding="utf-8-sig", newline="") as f:
@@ -221,6 +239,8 @@ def run_cv_baseline(
     leakage = check_fold_leakage(rows)
     if leakage:
         raise ValueError("Data leakage across folds:\n" + "\n".join(leakage))
+
+    clip_intervals = load_audio_intervals(rows, intervals_csv=intervals_csv)
 
     output_rows: List[Tuple[str, str, Optional[float], int]] = []
     y_true: List[int] = []
@@ -247,13 +267,20 @@ def run_cv_baseline(
                 "Report missing synthetic audio labels to the team or pass --model trained on ASVspoof 2021 DF."
             )
 
-        # Pre-extract active LFCC per clip
+        # Pre-extract active LFCC per clip (full clip for test, verified intervals for spoof training)
         lfcc_cache: Dict[str, np.ndarray] = {}
+        lfcc_train_spoof_cache: Dict[str, np.ndarray] = {}
         for r in rows:
             cid = r["clip_id"].strip()
             rel = r["relative_path"].strip()
             sig_16k, sr, info = extract_pcm_mono(dataset_root / rel, target_sr=DEFAULT_SR_16K)
-            lfcc_cache[cid] = extract_active_lfcc(sig_16k, sr=DEFAULT_SR_16K) if (info.has_audio and sr > 0) else np.zeros((0, 60))
+            full_feats = extract_active_lfcc(sig_16k, sr=DEFAULT_SR_16K) if (info.has_audio and sr > 0) else np.zeros((0, 60))
+            lfcc_cache[cid] = full_feats
+            ivs = clip_intervals.get(cid)
+            if ivs and info.has_audio and sr > 0:
+                lfcc_train_spoof_cache[cid] = _extract_interval_lfcc(sig_16k, ivs, info.audio_offset_s)
+            else:
+                lfcc_train_spoof_cache[cid] = full_feats
 
         folds = sorted({r["fold"].strip() for r in rows if (r.get("fold") or "").strip()})
         for fold in folds:
@@ -263,9 +290,9 @@ def run_cv_baseline(
                 if r["fold"].strip() != fold and int(r["audio_fake"]) == 0 and lfcc_cache[r["clip_id"].strip()].shape[0] > 0
             ]
             tr_spoof = [
-                lfcc_cache[r["clip_id"].strip()]
+                lfcc_train_spoof_cache[r["clip_id"].strip()]
                 for r in labeled
-                if r["fold"].strip() != fold and int(r["audio_fake"]) == 1 and lfcc_cache[r["clip_id"].strip()].shape[0] > 0
+                if r["fold"].strip() != fold and int(r["audio_fake"]) == 1 and lfcc_train_spoof_cache[r["clip_id"].strip()].shape[0] > 0
             ]
             test_rows = [r for r in rows if (r.get("fold") or "").strip() == fold]
             if not tr_bona or not tr_spoof:
@@ -308,6 +335,7 @@ def run_cv_baseline(
 def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="ASVspoof 2021 DF LFCC-GMM Baseline (B3)")
     p.add_argument("--manifest", type=Path, default=None, help="Ezgi's manifest.csv")
+    p.add_argument("--intervals-csv", type=Path, default=None, help="Optional CSV with verified partial audio intervals (clip_id,audio_start_ms,audio_end_ms)")
     p.add_argument("--dataset-root", type=Path, default=Path("data"), help="Dataset root directory")
     p.add_argument("--out", type=Path, default=Path("outputs/baselines/B3.csv"), help="Output B3 CSV path")
     p.add_argument("--n-components", type=int, default=64, help="GMM components (512 for full ASVspoof DF)")
@@ -353,6 +381,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             out_csv=args.out,
             n_components=args.n_components,
             external_model=args.model,
+            intervals_csv=args.intervals_csv,
         )
         return 0
 

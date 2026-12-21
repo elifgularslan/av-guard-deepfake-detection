@@ -243,11 +243,109 @@ def check_fold_leakage(rows: Sequence[Dict[str, str]]) -> List[str]:
     return issues
 
 
+def _parse_interval_str(text: str) -> List[Tuple[int, int]]:
+    """Parse 'start-end;start2-end2' millisecond interval strings."""
+    out: List[Tuple[int, int]] = []
+    for part in text.split(";"):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" not in part:
+            raise ValueError(f"Invalid audio_intervals entry: {part!r}")
+        a_str, b_str = part.split("-", 1)
+        a, b = int(float(a_str.strip())), int(float(b_str.strip()))
+        if b <= a:
+            raise ValueError(f"Invalid interval bounds ({a}, {b})")
+        out.append((a, b))
+    return out
+
+
+def load_audio_intervals(
+    rows: Sequence[Dict[str, str]],
+    intervals_csv: Optional[Path] = None,
+) -> Dict[str, List[Tuple[int, int]]]:
+    """Load verified synthetic audio intervals (ms) from manifest or external CSV.
+
+    Supports either inline columns (`audio_start_ms`, `audio_end_ms` or
+    `audio_intervals`) in manifest rows, or an external CSV with `clip_id` and
+    the same columns. Clips without intervals default to full-clip labeling.
+    """
+    mapping: Dict[str, List[Tuple[int, int]]] = {}
+
+    def _consume(source_rows: Sequence[Dict[str, str]]) -> None:
+        for r in source_rows:
+            cid = (r.get("clip_id") or "").strip()
+            if not cid:
+                continue
+            iv_str = (r.get("audio_intervals") or "").strip()
+            if iv_str:
+                mapping.setdefault(cid, []).extend(_parse_interval_str(iv_str))
+            s_str = (r.get("audio_start_ms") or "").strip()
+            e_str = (r.get("audio_end_ms") or "").strip()
+            if s_str and e_str:
+                a, b = int(float(s_str)), int(float(e_str))
+                if b <= a:
+                    raise ValueError(f"Clip {cid}: invalid audio interval ({a}, {b})")
+                mapping.setdefault(cid, []).append((a, b))
+
+    _consume(rows)
+    if intervals_csv is not None:
+        with intervals_csv.open(encoding="utf-8-sig", newline="") as f:
+            _consume(list(csv.DictReader(f)))
+    return mapping
+
+
+def window_interval_label(
+    clip_label: int,
+    start_ms: int,
+    window_ms: int = WINDOW_MS,
+    intervals: Optional[Sequence[Tuple[int, int]]] = None,
+    min_fake_overlap: float = 0.5,
+) -> Optional[int]:
+    """Assign training label for a 2 s window respecting partial synthetic intervals.
+
+    - clip_label == 0 -> always 0.
+    - clip_label == 1 without intervals -> 1 (full-clip synthetic).
+    - clip_label == 1 with verified intervals:
+        * overlap >= min_fake_overlap -> 1 (verified synthetic)
+        * overlap == 0.0 -> 0 (authentic region outside manipulation)
+        * 0 < overlap < min_fake_overlap -> None (ambiguous boundary, skip)
+    """
+    if clip_label == 0:
+        return 0
+    if not intervals:
+        return 1
+
+    win_end = start_ms + window_ms
+    # Merge overlapping intervals before measuring overlap
+    merged: List[Tuple[int, int]] = []
+    for a, b in sorted(intervals):
+        if merged and a <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], b))
+        else:
+            merged.append((a, b))
+
+    overlap_ms = 0
+    for a, b in merged:
+        lo = max(start_ms, a)
+        hi = min(win_end, b)
+        if hi > lo:
+            overlap_ms += hi - lo
+
+    frac = overlap_ms / float(max(1, window_ms))
+    if frac >= min_fake_overlap:
+        return 1
+    if overlap_ms == 0:
+        return 0
+    return None
+
+
 def train_and_evaluate_manifest(
     manifest_path: Path,
     dataset_root: Path,
     output_root: Path,
     weights_dir: Path,
+    intervals_csv: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Train StandardScaler + L2 LogisticRegression per fold and write test CSVs."""
     from sklearn.linear_model import LogisticRegression
@@ -260,6 +358,8 @@ def train_and_evaluate_manifest(
     leakage = check_fold_leakage(rows)
     if leakage:
         raise ValueError("Data leakage across folds:\n" + "\n".join(leakage))
+
+    clip_intervals = load_audio_intervals(rows, intervals_csv=intervals_csv)
 
     labeled_rows = [r for r in rows if (r.get("audio_fake") or "").strip() in {"0", "1"}]
     labels_set = {int(r["audio_fake"]) for r in labeled_rows}
@@ -292,11 +392,15 @@ def train_and_evaluate_manifest(
         for r in train_rows:
             cid = r["clip_id"].strip()
             lbl = int(r["audio_fake"])
+            ivs = clip_intervals.get(cid)
             recs, feats = clip_cache[cid]
             for rec, vec in zip(recs, feats):
-                if rec["quality"] > 0.0:
+                if rec["quality"] <= 0.0:
+                    continue
+                win_lbl = window_interval_label(lbl, int(rec["start_ms"]), WINDOW_MS, ivs)
+                if win_lbl is not None:
                     X_tr_list.append(vec)
-                    y_tr_list.append(lbl)
+                    y_tr_list.append(win_lbl)
 
         X_tr = np.asarray(X_tr_list, dtype=np.float64)
         y_tr = np.asarray(y_tr_list, dtype=int)
@@ -382,6 +486,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--features-out", type=Path, default=None, help="Optional path to save window features CSV")
     p.add_argument("--plot-out", type=Path, default=None, help="Optional path to save diagnostic PNG plot")
     p.add_argument("--train-manifest", type=Path, default=None, help="Ezgi's manifest.csv for group-CV training")
+    p.add_argument("--intervals-csv", type=Path, default=None, help="Optional CSV with verified partial audio intervals (clip_id,audio_start_ms,audio_end_ms)")
     p.add_argument("--dataset-root", type=Path, default=Path("data"), help="Root dir for relative_path in manifest")
     p.add_argument("--weights-dir", type=Path, default=Path("weights"), help="Directory to store fold weights")
     return p
@@ -396,6 +501,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             dataset_root=args.dataset_root,
             output_root=args.output_root,
             weights_dir=args.weights_dir,
+            intervals_csv=args.intervals_csv,
         )
         return 0
 

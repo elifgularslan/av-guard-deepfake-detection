@@ -41,7 +41,9 @@ from modules.audio.features import (
 from modules.audio.run import (
     analyze_clip,
     check_fold_leakage,
+    load_audio_intervals,
     predict_window_score,
+    window_interval_label,
     write_contract_csv,
 )
 
@@ -127,6 +129,33 @@ class AudioFeatureTests(unittest.TestCase):
         ]
         issues = check_fold_leakage(bad_rows)
         self.assertTrue(any("person_id" in msg for msg in issues))
+
+    def test_partial_audio_interval_labeling(self):
+        # Authentic clip is always 0
+        self.assertEqual(window_interval_label(0, 4000, 2000, [(3000, 10000)]), 0)
+        # Full synthetic clip (no intervals) is always 1
+        self.assertEqual(window_interval_label(1, 0, 2000, None), 1)
+        # Partial synthetic clip [3000, 10000]:
+        ivs = [(3000, 10000)]
+        self.assertEqual(window_interval_label(1, 0, 2000, ivs), 0)        # completely outside -> 0
+        self.assertIsNone(window_interval_label(1, 1500, 2000, ivs))       # 25% overlap boundary -> skip
+        self.assertEqual(window_interval_label(1, 2000, 2000, ivs), 1)     # 50% overlap -> 1
+        self.assertEqual(window_interval_label(1, 4000, 2000, ivs), 1)     # 100% inside -> 1
+        self.assertEqual(window_interval_label(1, 11000, 2000, ivs), 0)    # completely after -> 0
+
+    def test_load_audio_intervals_inline_and_csv(self):
+        rows = [
+            {"clip_id": "c01", "audio_start_ms": "3000", "audio_end_ms": "10000"},
+            {"clip_id": "c02", "audio_intervals": "2000-6000;8000-11000"},
+            {"clip_id": "c03"},
+        ]
+        with TemporaryDirectory() as tmpdir:
+            iv_csv = Path(tmpdir) / "intervals.csv"
+            iv_csv.write_text("clip_id,audio_start_ms,audio_end_ms\nc03,1500,9000\n", encoding="utf-8")
+            mapping = load_audio_intervals(rows, intervals_csv=iv_csv)
+            self.assertEqual(mapping["c01"], [(3000, 10000)])
+            self.assertEqual(mapping["c02"], [(2000, 6000), (8000, 11000)])
+            self.assertEqual(mapping["c03"], [(1500, 9000)])
 
 
 @unittest.skipUnless(HAS_FFMPEG, "Requires ffmpeg and ffprobe on PATH")
