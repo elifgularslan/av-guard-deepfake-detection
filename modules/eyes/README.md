@@ -21,6 +21,7 @@ deepfake detection, including:
 - MediaPipe 0.10.21
 - OpenCV 4.11
 - NumPy 1.26.4
+- Matplotlib 3.10.9
 - FFmpeg and FFprobe
 
 Install Python dependencies from the repository root:
@@ -170,6 +171,11 @@ under modules/eyes/local/.
 | Remaining reflection candidates | 971 |
 | Unit tests passed | 31/31 |
 | Pilot contract windows | 27/27 |
+| Paired comparisons | 25 |
+| Reflection-eligible clips | 46 |
+| Individually approved reflection windows | 0 |
+| Resolution experiment combinations | 9 |
+| Generated diagnostic figures | 15 |
 
 These are preliminary extraction and validation results,
 not classification accuracy measurements.
@@ -189,6 +195,9 @@ not classification accuracy measurements.
 | mask_alignment.py | Sampled mask and video alignment |
 | eye_overlap.py | Eye-region and mask overlap |
 | plots.py | Diagnostic visualizations |
+| compare.py | Group and paired comparisons |
+| resolution_experiment.py | Controlled resolution sensitivity experiment |
+| resolution_plots.py | Resolution experiment visualizations |
 | test_eyes.py | EAR, blink and reflection unit tests |
 | test_quality.py | Reflection quality and glasses filter tests |
 
@@ -214,6 +223,183 @@ interpreted as evidence of manipulation.
 
 Raw videos, masks, generated CSV files and private review
 images must remain outside version control.
+
+
+## 10. Comparative Analysis
+
+The dataset contains 27 original clips, 14 VideoReTalking
+clips and 13 Wav2Lip clips.
+
+### Group-level results
+
+The following values are descriptive group means.
+
+| Feature | Original | VideoReTalking | Wav2Lip |
+|---|---:|---:|---:|
+| Blink candidates per minute | 32.159 | 26.323 | 33.036 |
+| Mean blink duration (ms) | 185.451 | 214.835 | 182.274 |
+| Inter-blink interval CV | 0.661 | 0.782 | 0.612 |
+| Reflection candidate rate (%) | 23.593 | 0.000 | 29.462 |
+| Sampled eye-mask overlap (%) | N/A | 23.876 | 1.202 |
+
+Inter-blink interval variability was available for 27, 13
+and 13 clips, respectively.
+
+Reflection candidate rates were calculated over 23 original,
+11 VideoReTalking and 12 Wav2Lip reflection-eligible clips.
+Eight clips were excluded from reflection analysis following
+manual glasses review.
+
+The reflection rates describe candidate availability, not
+verified physical reflections or classification performance.
+
+### Paired original-fake comparisons
+
+Twenty-five original-fake pairs were included. Two pairs
+with suspected source correspondence inconsistencies were
+excluded from the paired analysis.
+
+| Metric | VideoReTalking | Wav2Lip |
+|---|---:|---:|
+| Included pairs | 14 | 11 |
+| Mean signed blink-rate change (fake minus original) | -3.814 | -0.088 |
+| Mean absolute blink-rate difference | 5.214 | 1.414 |
+
+VideoReTalking showed larger descriptive blink-rate
+differences in the examined pairs.
+
+These differences do not establish statistical significance
+or generalizable deepfake detection performance.
+
+The shared dataset and clip identifiers were not modified.
+
+## 11. Resolution Sensitivity Experiment
+
+Three original clips with different initial reflection
+candidate rates were selected for a controlled experiment.
+
+Each clip was examined at:
+
+- 1920 x 1080
+- 1280 x 720
+- 960 x 540
+
+Lower-resolution versions were generated using FFmpeg area
+resampling and lossless FFV1 encoding.
+
+Frame counts, frame rates, sampled timestamps, EAR thresholds
+and reflection detection settings were preserved.
+
+Facial landmarks were independently extracted at each
+resolution.
+
+### Reflection candidate rates
+
+| Clip | 1080p | 720p | 540p |
+|---|---:|---:|---:|
+| c047 | 85.00% | 1.00% | 0.00% |
+| c031 | 41.30% | 23.91% | 23.91% |
+| c026 | 7.69% | 0.00% | 0.00% |
+| Pooled rate | 44.26% | 7.77% | 7.43% |
+
+### Measurement outcomes
+
+| Status | 1080p | 720p | 540p |
+|---|---:|---:|---:|
+| Candidate | 131 | 23 | 22 |
+| Insufficient brightness | 90 | 151 | 181 |
+| Single pixel | 21 | 69 | 39 |
+| Closed eyes | 40 | 39 | 41 |
+| Ambiguous | 12 | 12 | 11 |
+| Head pose | 2 | 2 | 0 |
+| Small eye region | 0 | 0 | 2 |
+| Total samples | 296 | 296 | 296 |
+
+The candidate count decreased by 83.21% between 1080p
+and 540p.
+
+Insufficient brightness and single-pixel rejection were
+more prominent than minimum eye-size rejection.
+
+The original 1080p candidate counts were reproduced exactly
+for all three clips.
+
+This experiment demonstrates that reflection candidates
+can disappear in authentic videos after downsampling.
+Missing reflection candidates must therefore not be
+interpreted as evidence of manipulation.
+
+The three clips were purposefully selected. The experiment
+does not establish resolution as the sole cause of the
+observed VideoReTalking reflection results.
+
+## 12. Diagnostic Visualizations
+
+Fifteen diagnostic figures were generated locally.
+
+| Figure | Description |
+|---|---|
+| 01 | EAR timeline |
+| 02 | Fixed and adaptive thresholds |
+| 03 | Blink candidate frequency |
+| 04 | Blink candidate duration |
+| 05 | Inter-blink interval variability |
+| 06 | Reflection candidate coverage |
+| 07 | Measurement exclusions |
+| 08 | Group blink-rate comparison |
+| 09 | Group blink-duration comparison |
+| 10 | Group blink-irregularity comparison |
+| 11 | Group reflection coverage |
+| 12 | Paired blink-rate comparison |
+| 13 | Group eye-mask overlap |
+| 14 | Resolution sensitivity |
+| 15 | Resolution measurement outcomes |
+
+### Reproducing the comparisons
+
+Set A, Q and M to the local adaptive analysis, quality
+analysis and mask validation directories, respectively.
+
+    python -m modules.eyes.compare --adaptive "$A" --quality "$Q" --mask "$M"
+
+For the resolution experiment, set D to the original video
+directory and R to the local experiment directory.
+
+Generate the lower-resolution inputs:
+
+    mkdir -p "$R/videos"
+    for v in Video14 Video26 Video29; do
+        for h in 720 540; do
+            ffmpeg -i "$D/$v.mp4" -vf "scale=-2:$h:flags=area" -an -c:v ffv1 "$R/videos/${v}_${h}p.mkv"
+        done
+    done
+
+Run the experiment and generate its figures:
+
+    python -m modules.eyes.resolution_experiment --adaptive "$A" --source "$D" --output "$R"
+    python -m modules.eyes.resolution_plots --input "$R"
+
+The comparison and resolution scripts are designed for
+the current dataset and require the corresponding local
+analysis files.
+
+Generated videos, figures, CSV files and private review
+material remain outside version control.
+
+## 13. Validation Status
+
+All 31 existing unit tests passed after the comparative
+analysis and resolution experiment scripts were added.
+
+The new experimental scripts were additionally checked
+through successful execution on the local dataset.
+
+Separate automated tests for the new experiment scripts
+have not yet been implemented.
+
+The module provides descriptive features and measurement
+diagnostics. Final calibrated scores, verified reflection
+measurements and classification performance remain pending.
 
 ## Reference
 
