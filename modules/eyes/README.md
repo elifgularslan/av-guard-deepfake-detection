@@ -568,3 +568,41 @@ Use the four-column feature inventory (54 clips), not the CV subset. With A and 
     python -m modules.eyes.export_review --adaptive "$A" --quality "$Q"
 
 Only share outputs/Serra_Eyes_Features.zip privately. No training or prediction occurs here. Preserve the original run separately. Future EAR extractions reject multi-face detections. Future quality runs exclude unreviewed clips from reflection eligibility. Recompute counts before reporting updated results.
+
+## Cross-Pair Blink Matching
+
+The proposed corrected Wav2Lip pairings were evaluated
+using one-to-one temporal matching of adaptive blink
+candidates.
+
+Matching maximizes the number of matched events and
+minimizes the total absolute onset difference among
+equally sized match sets.
+
+| Pair | Mapping | F1 (100 ms) | F1 (200 ms) | F1 (300 ms) |
+|---|---|---:|---:|---:|
+| c034-c037 | Previous | 0.214 | 0.286 | 0.429 |
+| c017-c050 | Previous | 0.083 | 0.167 | 0.333 |
+| c017-c037 | Corrected | 0.387 | 0.968 | 0.968 |
+| c034-c050 | Corrected | 0.381 | 0.667 | 0.667 |
+
+At 200 ms tolerance:
+
+- c017-c037: 15 matched events, 16 original candidates,
+  15 fake candidates, and 78.89 ms mean absolute onset
+  difference.
+- c034-c050: 7 matched events, 13 original candidates,
+  8 fake candidates, and 108.33 ms mean absolute onset
+  difference.
+
+The corrected pairings show higher temporal agreement
+at all three tolerance levels. These findings support
+the independent audio and geometric investigations.
+
+The F1 values describe temporal event agreement, not
+deepfake classification performance. Blink candidates
+are not manually annotated ground truth.
+
+This experiment uses the preserved pre-review extraction.
+No clip IDs, filenames, shared manifests, or training
+assignments were modified.
