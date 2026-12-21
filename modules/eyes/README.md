@@ -606,3 +606,48 @@ are not manually annotated ground truth.
 This experiment uses the preserved pre-review extraction.
 No clip IDs, filenames, shared manifests, or training
 assignments were modified.
+
+## Post-Review Regression Analysis
+
+All 54 clips were reprocessed after the tracking and
+quality safeguards introduced during PR #6 review.
+
+| Metric | Before review | After review |
+|---|---:|---:|
+| Clips | 54 | 54 |
+| Windows | 2035 | 2035 |
+| Adaptive blink candidates | 570 | 566 |
+| Measurable blink windows | 2035 | 2035 |
+| Mean window blink coverage | 100% | 99.8452% |
+| Corneal samples | 5583 | 5583 |
+| Raw reflection candidates | 974 | 974 |
+| Verified reflection windows | 0 | 0 |
+
+Six clips showed changes in visibility. Two clips
+showed changes in blink candidate counts:
+
+- c007: 8 to 6 candidates.
+- c039: 7 to 5 candidates.
+
+The total blink candidate count decreased by 0.70%.
+The removed candidates have not been independently
+verified as false detections.
+
+Corneal status distributions and per-clip candidate
+counts remained unchanged.
+
+The event records of c017, c034, c037 and c050 remained
+identical, preserving the cross-pair matching results.
+
+Under the stricter reflection eligibility policy,
+eight clips were excluded because of glasses and
+46 clips lacked explicit eligibility approval.
+All 974 raw candidates were retained for auditing,
+but none were accepted as verified reflection evidence.
+
+The original and updated feature exports are preserved
+separately. Previously generated experimental figures
+describe the original extraction unless stated otherwise.
+
+No classifier training, score calibration, or final
+fusion predictions were performed.
