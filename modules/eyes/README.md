@@ -406,3 +406,157 @@ measurements and classification performance remain pending.
 Li, Chang and Lyu (2018).
 In Ictu Oculi: Exposing AI Created Fake Videos by Detecting Eye Blinking.
 arXiv:1806.02877.
+
+## Comparative Analysis
+
+The eye-analysis pipeline was evaluated on 54 clips:
+27 original, 14 VideoReTalking and 13 Wav2Lip clips,
+producing 2,035 analysis windows.
+
+| Metric (mean) | Original | VideoReTalking | Wav2Lip |
+|---|---:|---:|---:|
+| Blink rate (per minute) | 32.159 | 26.323 | 33.036 |
+| Blink duration (ms) | 185.451 | 214.835 | 182.274 |
+| Inter-blink interval CV | 0.661 | 0.782 | 0.612 |
+| Reflection candidate coverage (%) | 23.593 | 0.000 | 29.462 |
+| Eye-mask overlap (%) | N/A | 23.876 | 1.202 |
+
+Reflection statistics exclude eight clips with glasses.
+Reflection candidates are not independently verified
+corneal reflections.
+
+The initial paired analysis includes 25 pairs, excluding
+c037 and c050 pending the finalized manifest.
+
+Mean absolute paired blink-rate differences:
+
+- VideoReTalking: 5.214 blinks/minute.
+- Wav2Lip: 1.414 blinks/minute.
+
+These are descriptive results, not classification accuracy
+or evidence of statistical significance.
+
+## Resolution Sensitivity Experiment
+
+Three original clips were evaluated at 1080p, 720p and
+540p using identical sampling timestamps and adaptive
+EAR thresholds. Downsampled videos were stored using
+lossless FFV1 encoding.
+
+| Clip | 1080p | 720p | 540p |
+|---|---:|---:|---:|
+| c047 | 85/100 | 1/100 | 0/100 |
+| c031 | 38/92 | 22/92 | 22/92 |
+| c026 | 8/104 | 0/104 | 0/104 |
+| Total | 131/296 | 23/296 | 22/296 |
+| Candidate rate | 44.26% | 7.77% | 7.43% |
+
+The candidate count decreased by 83.21% between
+1080p and 540p.
+
+This experiment demonstrates resolution sensitivity,
+not deepfake classification performance. The three
+clips were purposefully selected to represent different
+initial candidate coverage levels.
+
+## Cross-Pairing Audit
+
+The visual audit identified two reversed source associations:
+
+- c037 (fake_v33) corresponds to c017 (v36).
+- c050 (fake_v36) corresponds to c034 (v33).
+
+Independent team audio analysis supported these associations.
+
+Original filenames, shared clip IDs and the shared
+manifest were not modified by the eye-analysis module.
+
+## c037 Geometry and Temporal Alignment
+
+The original video has a resolution of 1920x1080,
+whereas the fake video has a resolution of 2520x1080.
+
+The original contains black borders on all four sides,
+while the fake contains horizontal side borders.
+
+Cropping the fake alone does not establish spatial
+correspondence. The original active content must also
+be geometrically transformed.
+
+Seven timestamps were evaluated: 2, 5, 8, 11, 14, 17
+and 19 seconds.
+
+| Processing stage | Mean color MAE |
+|---|---:|
+| Full-frame resize | 37.5566 |
+| Fake central crop only | 63.2898 |
+| Geometry correction | 6.4935 |
+| Geometry and temporal alignment | 3.9584 |
+| Excluding top 15% | 3.4338 |
+| Outside mask and excluding top 15% | 3.4248 |
+
+Geometry correction reduced the central-crop MAE by
+89.74%. Subsequent temporal alignment reduced the
+remaining MAE by approximately 39.04%.
+
+The first comparison uses a different canvas size
+from the central-crop comparisons.
+
+The sampled timestamps at 11, 14, 17 and 19 seconds
+required a positive original-frame offset of 133.33 ms.
+
+No temporal search reached its search boundary.
+
+### Mask Validation
+
+Two of the seven sampled frames contained active masks.
+
+| Time | Inside-mask MAE | Outside-mask MAE |
+|---|---:|---:|
+| 5 s | 42.2195 | 4.6886 |
+| 8 s | 44.9876 | 4.7810 |
+| Mean | 43.6035 | 4.7348 |
+
+The ratio of mean inside-mask to outside-mask MAE
+was 9.2092.
+
+No active mask pixels were lost during the central crop
+in the seven sampled frames.
+
+All five sampled eye-overlap measurements for c037
+were zero. This supports the limitation that a visually
+manipulated video may preserve the eye region.
+
+### AI-Generated Text Inspection
+
+A contact sheet containing 22 frames sampled at
+approximately one-second intervals was visually inspected.
+
+No visible AI-generated text was observed in these
+samples.
+
+Residual differences were visible around background
+edges and high-contrast structures. Resampling,
+compression and minor spatial discrepancies are
+possible explanations, but their individual effects
+were not isolated.
+
+The inspection does not exclude brief or very small
+text appearing between sampled frames.
+
+## Experimental Outputs and Limitations
+
+Seventeen diagnostic and comparative figures were
+generated locally, including resolution sensitivity,
+geometry alignment and regional pixel differences.
+
+Raw videos, masks, model weights and generated
+dataset imagery are excluded from version control.
+
+No final classifier was trained using the provisional
+manifest. Final score calibration requires the
+confirmed group assignments and evaluation protocol.
+
+The current contract-compatible zero score and zero
+quality values are placeholders, not final predictions.
+
