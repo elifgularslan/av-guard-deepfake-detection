@@ -170,9 +170,10 @@ Beş dosyanın tamamı donör videolarıyla 16 kHz mono dalga formu çapraz kore
 
 ### 7.3 54 Videoluk Toplu Özellik Çıkarımı ve 27 Çiftlik Sentetik Ses Denetimi (`AVGuard_Features_54.csv`)
 - **Kapsam:** `54/54` klip (`27` orijinal + `14` VideoReTalking + `13` Wav2Lip), toplam **`2035 / 2035` pencere** (0 uyuşmazlık), **`1982` kullanılabilir (`%97.4`)**, `53` sessiz (`quality = 0`, `%2.6`).
-- **Sentetik / Klon Ses Dağılımı (Orijinal vs. Sahte Pencere Korelasyonu):**
-  - **Tam süre sentetik ses (`16` video):** Tüm VideoReTalking klipleri (`v01–v05`, `v07–v15` — 14 klip) ile Wav2Lip grubundan `v33` ve `v36`.
-  - **Kısmi sentetik ses (`11` video):** Wav2Lip grubunun kalan 11 klibi (`v21, v23, v25, v26, v27, v28, v29, v30, v34, v35, v37`) — yalnızca yaklaşık `1.5–10.5 sn` aralığında sentetik ses içerir; öncesi ve sonrası orijinal sestir.
+- **Sentetik / Klon Ses Dağılımı (Orijinal vs. Sahte Pencere Korelasyonu — `c037↔c017` ve `c050↔c034` çapraz eşleşme doğrulaması sonrası):**
+  - **Tam süre sentetik ses (`14` video):** VideoReTalking grubunun tamamı (`v01–v05`, `v07–v15` — 14/14 klip).
+  - **Kısmi sentetik ses (`13` video):** Wav2Lip grubunun tamamı (`v21, v23, v25–v30, v33–v37` — 13/13 klip). Çapraz eşleşme doğrulamasıyla `c037` (`fake_v33`) ↔ `c017` (`v36`) çiftinde `0–3 sn` (`xcorr=0.95–1.00`) ve `10–21.5 sn` (`xcorr=0.95–0.99`, `-41.3 ms` kayma) orijinal, yalnız `2.0–10.5 sn` (`14/40` pencere) sentetik; `c050` (`fake_v36`) ↔ `c034` (`v33`) çiftinde `0–3 sn` (`xcorr=1.00`) ve `11–22 sn` (`xcorr=0.98–1.00`, `-9.3 ms` kayma) orijinal, yalnız `2.0–11.5 sn` (`16/41` pencere) sentetik olduğu doğrulandı.
+- **Kullanılan Yöntem:** 16 kHz mono PCM üzerinde `2000 ms` pencere / `500 ms` adım, `±200 ms` maksimum gecikmeli normalize dalga formu çapraz korelasyonu (`|xcorr| < 0.35`), 20-boyutlu MFCC L2 uzaklığı, SFM ve HFER karşılaştırması.
 - **Örnekleme Hızı ve Sızıntı Notu:** 27 orijinal klibin tamamı `48000 Hz`, 27 sahte klibin tamamı `24000 Hz` örnekleme hızındadır. Bu farkın sınıflandırıcıya kestirme ipucu (shortcut) olmasını önlemek için MFCC ve LFCC ortak `16 kHz` kopya üzerinden, spektral özellikler ve roll-off normalizasyonu ise ortak üst sınır (`min(8000 Hz, 0.95 * f_Nyq)`) üzerinden hesaplanır.
 - **B3 (LFCC-GMM) Eğitim Planı:** 27 orijinal ve 27 sentetik sesli klip bulunduğu için, ortak `manifest.csv` katmanları paylaşıldığında B3 doğrudan proje içi grup-CV eğitim bölmelerinde eğitilecektir.
 
