@@ -1,0 +1,43 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AV Guard · Fonem işaretleme</title>
+<style>body{max-width:780px;margin:5vh auto;padding:20px;background:#101a2b;color:#edf4fb;font:17px/1.55 system-ui}button,select,input{padding:9px;margin:4px;border:0;border-radius:6px;font:inherit}button{cursor:pointer;background:#a7eadc;color:#112c35}video{display:block;width:100%;max-height:45vh;background:black;margin:15px 0}output{color:#8df1d8;font:22px monospace}small{color:#adc4de}</style>
+<small>AV GUARD · YEREL PİLOT</small><h1>Konuşma seslerini işaretle</h1>
+<p>Videoyu seç. Önce yalnızca sesi dinle. /p/, /b/ veya /m/ duyduğun aralığın ortasında duraklat ve ilgili harfi seç. Emin olmadığın sesleri atla. Görüntüye göre zamanı düzeltme.</p>
+<input type="file" id="file" accept="video/*"><video id="v" style="filter:brightness(0)"></video>
+<label><input id="show" type="checkbox">Görüntüyü göster</label>
+<select id="speed"><option value=".5">0.5×</option><option value=".25">0.25×</option><option value="1">1×</option></select>
+<output id="time">0 ms</output><br>
+<button id="play">Oynat / Dur</button><button id="back">−20 ms</button><button id="next">+20 ms</button>
+<button data-p="p">P</button><button data-p="b">B</button><button data-p="m">M</button>
+<button id="save">CSV indir</button><p id="msg"></p><div id="list"></div>
+<script>
+const el=id=>document.getElementById(id), v=el('v'), events=new Map();
+let url;
+el('file').onchange=e=>{
+ const f=e.target.files[0];if(!f)return;
+ if(events.size&&!confirm("Kaydedilmemiş işaretler silinsin mi?"))return;
+ if(url)URL.revokeObjectURL(url);
+ v.src=url=URL.createObjectURL(f);events.clear();render();
+};
+el('show').onchange=e=>v.style.filter=e.target.checked?'none':'brightness(0)';
+v.onloadedmetadata=el('speed').onchange=()=>v.playbackRate=+el('speed').value;
+v.ontimeupdate=()=>el('time').textContent=Math.round(v.currentTime*1000)+' ms';
+el('play').onclick=()=>v.paused?v.play():v.pause();
+for(const [id,d] of [['back',-.02],['next',.02]])el(id).onclick=()=>{v.pause();v.currentTime+=d};
+const rows=()=>Array.from(events).sort((a,b)=>a[0]-b[0]);
+function render(){
+ el('list').replaceChildren();el('msg').textContent=events.size+' işaret';
+ for(const [t,p] of rows()){
+  const b=document.createElement('button');b.textContent=t+' ms · '+p+' ×';
+  b.onclick=()=>{events.delete(t);render()};el('list').append(b)
+ }
+}
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{
+ if(!v.readyState||v.ended)return;v.pause();events.set(Math.round(v.currentTime*1000),b.dataset.p);render()
+});
+el('save').onclick=()=>{
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob(['time_ms,phoneme\n',...rows().map(r=>r.join(',')+'\n')],{type:'text/csv'}));
+ a.download='events.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+};
+</script></html>
