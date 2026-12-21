@@ -191,17 +191,90 @@ def analyze_video(video_path, output_csv):
 
 
 def main():
-    parser = argparse.ArgumentParser()
+    from modules.eyes.batch import extract, starts
+    from modules.eyes.adaptive import analyze
 
-    parser.add_argument("--input", required=True)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--input", required=True, type=Path)
     parser.add_argument("--clip", default="pilot")
-    parser.add_argument("--duration-ms", type=int, default=None)
+    parser.add_argument("--duration-ms", required=True, type=int)
 
     args = parser.parse_args()
 
-    output = Path("modules/eyes/local") / f"{args.clip}_ear.csv"
+    if args.duration_ms < 2000:
+        parser.error("Duration must be at least 2000 ms.")
 
-    analyze_video(args.input, output)
+    if not args.input.is_file():
+        parser.error("Input video does not exist.")
+
+    if not args.clip or Path(args.clip).name != args.clip or args.clip in (".", ".."):
+        parser.error("Invalid clip ID.")
+
+    frames = extract(args.input, args.duration_ms)
+
+    if not frames:
+        raise RuntimeError("No frames extracted.")
+
+    summary, windows, events = analyze(
+        args.clip, frames, args.duration_ms
+    )
+
+    local = Path("modules/eyes/local")
+    local.mkdir(parents=True, exist_ok=True)
+
+    def save(path, header, rows):
+        with path.open("w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(header)
+            writer.writerows(rows)
+
+    save(
+        local / f"{args.clip}_ear.csv",
+        ["clip_id", "timestamp_ms", "left_ear", "right_ear"],
+        [(args.clip, *row) for row in frames]
+    )
+
+    save(
+        local / f"{args.clip}_windows.csv",
+        ["clip_id", "start_ms", "blink_onsets",
+         "mean_blink_ms", "visible_fraction"],
+        windows
+    )
+
+    save(
+        local / f"{args.clip}_events.csv",
+        ["clip_id", "onset_ms", "duration_ms"],
+        events
+    )
+
+    save(
+        local / f"{args.clip}_summary.csv",
+        ["clip_id", "left_threshold", "right_threshold",
+         "fixed_count", "adaptive_count", "blink_rate_per_min",
+         "mean_blink_ms", "ibi_cv", "visible_fraction"],
+        [summary]
+    )
+
+    output = Path("outputs/eyes") / f"{args.clip}.csv"
+    output.parent.mkdir(parents=True, exist_ok=True)
+
+    # Contract-only placeholder.
+    # No trained classifier or calibrated fake score yet.
+    save(
+        output,
+        ["clip_id", "start_ms", "score", "quality"],
+        [(args.clip, t, 0.0, 0.0)
+         for t in starts(args.duration_ms)]
+    )
+
+    print("========== EYE ANALYSIS ==========")
+    print("Clip:", args.clip)
+    print("Frames:", len(frames))
+    print("Windows:", len(windows))
+    print("Adaptive blink candidates:", len(events))
+    print("Contract output:", output)
+    print("Score status: UNTRAINED PLACEHOLDER")
+    print("Local diagnostics:", local)
 
 
 if __name__ == "__main__":

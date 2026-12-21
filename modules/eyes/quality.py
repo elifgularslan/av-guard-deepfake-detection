@@ -13,7 +13,7 @@ from statistics import median
 
 HEADER = ('clip_id start_ms blink_onsets mean_blink_ms blink_coverage '
           'n_samples n_candidates candidate_fraction n_accepted reflection_coverage '
-          'verified_distance_median pose_count face_count_invalid small_count').split()
+          'verified_distance_median pose_count face_count_invalid small_count reflection_eligible glasses_excluded_count').split()
 
 
 def read_csv(path):
@@ -35,12 +35,12 @@ def number(x):
     return v
 
 
-def summarize(row, samples):
+def summarize(row, samples, reflection_eligible=True):
     start = int(row['start_ms'])
     part = [s for s in samples if start <= s[0] < start+2000]
     counts = Counter(s[1] for s in part)
     approved = [distance for _,status,distance,decision in part
-                if status == 'candidate' and decision == 'accept']
+                if reflection_eligible and status == 'candidate' and decision == 'accept']
     v = number(row['visible_fraction'])
     if v > 1.000001:
         raise ValueError('visible_fraction > 1')
@@ -52,10 +52,12 @@ def summarize(row, samples):
             round(counts['candidate']/n,6) if n else None,
             len(approved),round(len(approved)/n,6) if n else 0.,
             median(approved) if approved else None,
-            counts['pose'],counts['face_count'],counts['small']]
+            counts['pose'],counts['face_count'],counts['small'],
+            int(reflection_eligible),
+            counts['candidate'] if not reflection_eligible else 0]
 
 
-def process(folder, manifest, review=None):
+def process(folder, manifest, review=None, glasses_review=None):
     expected = {}
     for r in read_csv(manifest):
         cid = r['clip_id']
@@ -68,6 +70,19 @@ def process(folder, manifest, review=None):
     received = [(r['clip_id'],int(r['start_ms'])) for r in windows]
     if (len(expected),len(keys)) != (54,2035) or set(received)!=keys or len(received)!=len(keys):
         raise ValueError('Klip veya pencere anahtarları eksik, fazla ya da tekrarlı.')
+    excluded = set()
+    if glasses_review:
+        seen = set()
+        for r in read_csv(glasses_review):
+            cid = r['clip_id']
+            if cid not in expected or cid in seen:
+                raise ValueError(f'Invalid glasses review: {cid}')
+            seen.add(cid)
+            if r['glasses'] not in ('0','1') or r['reflection_eligible'] not in ('0','1'):
+                raise ValueError(f'Invalid glasses flag: {cid}')
+            if r['glasses'] == '1' or r['reflection_eligible'] == '0':
+                excluded.add(cid)
+
     decisions = {}
     for r in read_csv(review) if review else []:
         k = (r['clip_id'],number(r['timestamp_ms']))
@@ -90,6 +105,8 @@ def process(folder, manifest, review=None):
             if status == 'candidate':
                 distance = number(r['candidate_distance'])
                 decision = decisions.pop((cid,t),'pending')
+                if cid in excluded:
+                    decision = 'reject'
                 audit.append([cid,r['timestamp_ms'],decision,distance])
             items.append((t,status,distance,decision))
         if not items:
@@ -97,7 +114,10 @@ def process(folder, manifest, review=None):
         samples[cid] = items
     if decisions:
         raise ValueError('İnceleme dosyasında eşleşmeyen aday var.')
-    outrows = [summarize(w,samples[w['clip_id']]) for w in windows]
+    outrows = [
+        summarize(w, samples[w['clip_id']], w['clip_id'] not in excluded)
+        for w in windows
+    ]
     out = folder / datetime.now().strftime('quality_%Y%m%d_%H%M%S_%f')
     out.mkdir()
     write_csv(out/'coverage.csv',HEADER,outrows)
@@ -108,6 +128,10 @@ def process(folder, manifest, review=None):
     print('Kırpma ölçümü olan pencere:',sum(r[4]>0 for r in outrows))
     print('Kırpma kapsaması ortalaması: {:.2%}'.format(sum(r[4] for r in outrows)/len(outrows)))
     print('Elle onaylı yansıma içeren pencere:',sum(r[8]>0 for r in outrows))
+    print('Reflection-excluded clips:', len(excluded))
+    print('Excluded unique candidates:',
+          sum(s[1] == 'candidate'
+              for cid in excluded for s in samples[cid]))
     print('Yerel çıktı:',out)
     return out
 
@@ -117,5 +141,6 @@ if __name__ == '__main__':
     parser.add_argument('folder',type=Path)
     parser.add_argument('--manifest',type=Path,default=Path('modules/eyes/local/manifest_local.csv'))
     parser.add_argument('--review',type=Path)
+    parser.add_argument('--glasses-review',type=Path)
     args = parser.parse_args()
-    process(args.folder,args.manifest,args.review)
+    process(args.folder,args.manifest,args.review,args.glasses_review)
