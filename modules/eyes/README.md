@@ -560,3 +560,11 @@ confirmed group assignments and evaluation protocol.
 The current contract-compatible zero score and zero
 quality values are placeholders, not final predictions.
 
+
+## Review export
+
+Use the four-column feature inventory (54 clips), not the CV subset. With A and Q set to the matching adaptive and quality directories, run
+
+    python -m modules.eyes.export_review --adaptive "$A" --quality "$Q"
+
+Only share outputs/Serra_Eyes_Features.zip privately. No training or prediction occurs here. Preserve the original run separately. Future EAR extractions reject multi-face detections. Future quality runs exclude unreviewed clips from reflection eligibility. Recompute counts before reporting updated results.

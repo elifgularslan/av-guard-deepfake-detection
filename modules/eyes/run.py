@@ -3,8 +3,6 @@ import csv
 import math
 from pathlib import Path
 
-import cv2
-import mediapipe as mp
 
 
 LEFT_EYE = (33, 160, 158, 133, 153, 144)
@@ -77,6 +75,8 @@ def detect_blinks(ear_values, min_frames=MIN_CLOSED_FRAMES):
 
 
 def analyze_video(video_path, output_csv):
+    import cv2
+    import mediapipe as mp
     cap = cv2.VideoCapture(str(video_path))
 
     if not cap.isOpened():
@@ -97,7 +97,7 @@ def analyze_video(video_path, output_csv):
 
     with face_mesh.FaceMesh(
         static_image_mode=False,
-        max_num_faces=1,
+        max_num_faces=2,
         refine_landmarks=True,
         min_detection_confidence=0.5,
         min_tracking_confidence=0.5
@@ -121,7 +121,7 @@ def analyze_video(video_path, output_csv):
             left_ear = None
             right_ear = None
 
-            if detection.multi_face_landmarks:
+            if len(detection.multi_face_landmarks or []) == 1:
                 landmarks = detection.multi_face_landmarks[0]
 
                 left_points = extract_eye_points(

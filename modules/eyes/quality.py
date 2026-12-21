@@ -83,6 +83,11 @@ def process(folder, manifest, review=None, glasses_review=None):
             if r['glasses'] == '1' or r['reflection_eligible'] == '0':
                 excluded.add(cid)
 
+        # Unreviewed clips cannot supply verified corneal evidence.
+        excluded.update(set(expected) - seen)
+    else:
+        excluded.update(expected)
+
     decisions = {}
     for r in read_csv(review) if review else []:
         k = (r['clip_id'],number(r['timestamp_ms']))

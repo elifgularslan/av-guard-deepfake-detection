@@ -9,7 +9,6 @@ def installed(*names):
     return all(importlib.util.find_spec(name) is not None for name in names)
 
 
-@unittest.skipUnless(installed('cv2', 'mediapipe'), 'run.py requires the facemesh environment')
 class EarTests(unittest.TestCase):
     @staticmethod
     def ear(height, width=10):

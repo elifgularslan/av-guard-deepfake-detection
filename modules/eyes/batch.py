@@ -78,7 +78,7 @@ def extract(path, duration):
     frames = []
     cap = cv2.VideoCapture(str(path))
     try:
-        with mp.solutions.face_mesh.FaceMesh(max_num_faces=1, refine_landmarks=True) as mesh:
+        with mp.solutions.face_mesh.FaceMesh(max_num_faces=2, refine_landmarks=True) as mesh:
             for t in times:
                 if t >= duration:
                     break
@@ -87,7 +87,7 @@ def extract(path, duration):
                     raise ValueError(f'Kare okunamadı: {t} ms')
                 h, w = frame.shape[:2]
                 result = mesh.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
-                if not result.multi_face_landmarks:
+                if len(result.multi_face_landmarks or []) != 1:
                     frames.append((t, None, None))
                     continue
                 face = result.multi_face_landmarks[0].landmark
