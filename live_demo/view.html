@@ -1,0 +1,34 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AV-Guard • Video analizi</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef3f5;color:#17364a;font:16px system-ui}header{background:#102f42;color:white;padding:18px 5%;display:flex;align-items:center;justify-content:space-between}header b{font-size:23px}header span{color:#8fe4db}main{max-width:1320px;margin:auto;padding:2% 3%}h1{margin:0 0 6px;font-size:27px;overflow-wrap:anywhere}p,small{color:#496779;line-height:1.55}section{display:grid;grid-template-columns:1.18fr 1fr;gap:20px}article{padding:20px;background:white;border:1px solid #dae5e8;border-radius:15px}#screen{position:relative;background:#071c27;border-radius:10px;overflow:hidden}video{display:block;width:100%;max-height:55vh}#dots{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:15px}.grid div{background:#edf7f6;padding:14px;border-radius:10px}.grid b{display:block;color:#006b63;font-size:24px}canvas.trace{width:100%;height:95px;cursor:crosshair;display:block;margin:8px 0 16px}button{border:0;background:#006e67;color:white;padding:10px;border-radius:7px;cursor:pointer;margin:6px 5px 0 0}#now{float:right;font-variant-numeric:tabular-nums}h3{margin:0 0 8px} @media(max-width:850px){section{grid-template-columns:1fr}}
+</style>
+<header><b>AV-Guard</b><span>Yerel video analizi</span></header><main>
+<h1 id="name"></h1><p id="info"></p><section><article>
+<div id="screen"><video id="vid" controls preload="auto" src="VIDEO_URI"></video><canvas id="dots"></canvas></div>
+<p><label><input type="checkbox" checked id="mark"> Yüz noktalarını göster</label><span id="now"></span></p>
+<div class="grid"><div>Kırpma adayı<b id="blinks"></b></div><div>Göz kapsaması<b id="cover"></b></div><div>SyncNet kayması<b id="lag"></b></div><div>SyncNet güven skoru<b id="conf"></b></div></div><p id="note"></p></article>
+<article><h3>Ses genliği</h3><canvas class="trace" id="audio"></canvas><h3>Dudak açıklığı · MAR</h3><canvas class="trace" id="mouth"></canvas><h3>Göz açıklığı · EAR</h3><canvas class="trace" id="eye"></canvas><small>Grafiğe tıklayarak videoda gezin. Turuncu alanlar kırpma adaylarını, boşluklar ölçülemeyen kareleri gösterir.</small><div id="events"></div></article></section>
+<p>Bu ekranda seçilen videodan çıkarılan ölçümler gösterilir. Güven skoru olasılık değildir. Bu ölçümler tek başına sahtecilik kararı vermez.</p></main>
+<script>
+const d=RESULT_JSON,$=id=>document.getElementById(id),v=$('vid'),f=d.frames,secs=x=>(x/1000).toFixed(2)+' sn',put=(k,x)=>$(k).textContent=x;
+put('name',decodeURIComponent(v.src.split('/').pop()));put('info',f.length+' kare  ·  '+secs(d.ms)+'  ·  '+(d.length==null?'Ortalama kapanma süresi ölçülemedi':Math.round(d.length)+' ms ortalama kapanma'));
+put('blinks',d.count??'—');put('cover','%'+(d.coverage*100).toFixed(1));put('lag',d.sync?d.sync.lag_ms+' ms':'—');put('conf',d.sync?d.sync.confidence.toFixed(2):'—');
+put('note',d.sync?(d.sync.boundary?'Arama sınırına ulaşıldı. Gecikme güvenilir olmayabilir.':'Pozitif kayma, sesin görüntüye göre geç eşleştiğini gösterir.'):d.msg);
+const graphs=[['audio',d.wave.map((x,i)=>[i*20,x]),'#326ca9'],['mouth',f.map(([t],i)=>[t,d.face[i][0]]),'#00756c'],['eye',f.map(([t,l,r])=>[t,l==null||r==null?null:(l+r)/2]),'#674f94']];
+for(let [t] of d.events){let b=document.createElement('button');b.textContent=secs(t);b.onclick=()=>v.currentTime=t/1000;$('events').append(b)}
+for(let [id] of graphs)$(id).onclick=e=>v.currentTime=d.ms/1000*e.offsetX/e.currentTarget.clientWidth;
+function ctx(id){const c=$(id);c.width=2*c.clientWidth;c.height=2*c.clientHeight;let g=c.getContext('2d');g.scale(2,2);return [g,c.clientWidth,c.clientHeight]}
+function draw(){
+ let t=v.currentTime*1000,i=0;while(i+1<f.length&&f[i+1][0]<=t)i++;put('now',secs(t));
+ let [g,w,h]=ctx('dots');
+ if($('mark').checked&&v.videoWidth&&t-f[i][0]<120){let s=Math.min(w/v.videoWidth,h/v.videoHeight),W=s*v.videoWidth,H=s*v.videoHeight;
+ d.face[i][1].forEach(([x,y],j)=>{g.fillStyle=j<12?'#50fce0':'#ffb657';g.beginPath();g.arc((w-W)/2+x*W,(h-H)/2+y*H,2,0,7);g.fill()})}
+ for(let [id,rows,color] of graphs){let [c,W,H]=ctx(id),X=t=>W*t/d.ms,max=Math.max(0,...rows.map(r=>r[1]||0));c.fillStyle='#f0f5f7';c.fillRect(0,0,W,H);
+ if(id==='eye'){c.fillStyle='#ffdcb0';for(let [a,b] of d.events)c.fillRect(X(a),0,X(b),H)}
+ c.beginPath();let pen=false;
+ for(let [a,b] of rows){if(a>d.ms)break;if(b==null){pen=false;continue}let y=H-6-(H-23)*b/(max||1);
+ if(id==='audio'){c.moveTo(X(a),H-6);c.lineTo(X(a),y)}else{if(pen)c.lineTo(X(a),y);else c.moveTo(X(a),y);pen=true}}
+ c.strokeStyle=color;c.lineWidth=1.6;c.stroke();c.fillStyle='#193448';c.fillRect(X(t),0,2,H);c.fillText(rows.some(r=>r[1]!=null)?'Tepe '+max.toFixed(3):'Ölçüm yok',7,12)}
+}
+for(let e of ['loadedmetadata','timeupdate','seeked','play'])v.addEventListener(e,draw);window.onresize=draw;$('mark').onchange=draw;draw();
+</script></html>
