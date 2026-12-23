@@ -175,5 +175,3 @@ Beş dosyanın tamamı donör videolarıyla 16 kHz mono dalga formu çapraz kore
 - Çapraz kontrol, `c037` için `c017` ve `c050` için `c034` referanslarını destekledi. 11. saniyeden sonraki tam pencerelerde medyan tepe korelasyonları sırasıyla `0.9879` ve `0.9987` oldu (pencere bazlı taramada `0.95–1.00`). Düşük benzerlik bölgeleri yaklaşık `3–10 s` ve `3–11 s` olarak gözlendi. Bunlar doğrulanmış sentez etiketleri değildir.
 - Ses örnekleme hızı orijinallerde `48 kHz`, değiştirilmişlerde `24 kHz` olarak bildirildi. `16 kHz` dönüşümü ve ortak spektral bant kullanımı bu farkın etkisini azaltabilir. Kodlama ve yeniden örnekleme izlerinin etkisi ayrıca ölçülmelidir.
 - B3 ve ses dalının proje içi eğitimi doğrulanmış iki ses sınıfı ve ayrık donör grupları gerektirir. Bilinmeyen `audio_fake` boş kalır. Kısmi değişiklik içeren kliplerin tüm pencerelerine pozitif etiket verilmemelidir; `run.py` ve `baseline.py` içine doğrulanmış kısmi aralıklarla eğitim için `--intervals-csv` (veya manifest içi `audio_start_ms`/`audio_end_ms`/`audio_intervals`) desteği eklendi.
-
-
