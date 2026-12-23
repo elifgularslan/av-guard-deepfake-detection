@@ -68,3 +68,14 @@ CLI yoksa GitHub'da Compare & pull request ile base olarak develop seçin. Erken
 - [Format, zaman çizelgesi ve teslimler](docs/CONTRACT.md)
 
 Yüz, ses, maske, ham özellikler, kimlik ve izin kayıtları, ağırlıklar ve notebook çıktıları özel kalır. .gitignore tek başına tüm uzantıları garanti etmez. Commit öncesi dosyaları inceleyin.
+
+
+## AV-Guard V6 | Evaluation and demonstration
+
+The evaluation uses 52 clips from 26 source pairs with five grouped folds. The quality-weighted system correctly classified 44 clips (F1 0.8462). The audio-and-eyes ablation classified 45 correctly. The exploratory SyncNet blend classified 43 correctly. These findings describe this dataset only.
+
+- [Evaluation, limitations and demonstration commands](docs/PILOT_AND_SYNC.md)
+- [Grouped fusion experiment](integration/EXPERIMENT.md)
+- [Local video analysis](live_demo/README.md)
+
+Run tests with python -m unittest discover -v from the project root. Keep videos, labels, CSV files, weights and generated reports private.
